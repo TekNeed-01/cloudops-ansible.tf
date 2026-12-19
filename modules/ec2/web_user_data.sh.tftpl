@@ -1,0 +1,29 @@
+#!/bin/bash
+
+# Stop the script if a command fails
+set -Eeuo pipefail
+
+# Log all User Data execution output to a dedicated log file
+exec > >(tee -a /var/log/cloudops-web-user-data.log) 2>&1
+
+# Display a message indicating that the bootstrap process has started
+echo "Starting CloudOps web server configuration..."
+
+# Update the Ubuntu package repository information
+apt-get update -y
+
+# Install the OpenSSH server package
+# This provides the SSH daemon (sshd), which accepts incoming SSH connections
+DEBIAN_FRONTEND=noninteractive apt-get install -y openssh-server
+
+# Enable the SSH service so that it starts automatically whenever the instance boots
+systemctl enable ssh
+
+# Start the SSH service immediately
+systemctl start ssh
+
+# Verify that the SSH service is running
+systemctl is-active --quiet ssh
+
+# Display a completion message
+echo "CloudOps web server SSH configuration completed successfully."
