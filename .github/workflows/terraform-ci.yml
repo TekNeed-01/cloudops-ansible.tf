@@ -51,3 +51,14 @@ jobs:
       - name: Verify AWS Identity
         if: github.event_name != 'pull_request'
         run: aws sts get-caller-identity
+
+      - name: Test AWS Resource Access
+        run: |
+          echo "Checking VPC access..."
+          aws ec2 describe-vpcs --region eu-north-1
+
+          echo "Checking S3 access..."
+          aws s3api list-buckets
+
+          echo "Checking Load Balancers..."
+          aws elbv2 describe-load-balancers --region eu-north-1
