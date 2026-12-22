@@ -11,8 +11,12 @@ on:
 
 jobs:
   terraform-check:
-    name: Terraform Format and Validate
+    name: Terraform Validation and AWS Authentication
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -29,3 +33,15 @@ jobs:
 
       - name: Terraform Validate
         run: terraform validate
+
+      - name: Configure AWS Credentials using OIDC
+        if: github.event_name != 'pull_request'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::533267195508:role/GitHubActions-Terraform-CloudOps
+          aws-region: eu-north-1
+          role-session-name: GitHubActionsCloudOpsSession
+
+      - name: Verify AWS Identity
+        if: github.event_name != 'pull_request'
+        run: aws sts get-caller-identity
