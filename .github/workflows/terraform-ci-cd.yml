@@ -1,0 +1,192 @@
+name: Terraform CI/CD
+
+on:
+  push:
+    branches:
+      - ansible-github-runner
+
+  pull_request:
+    branches:
+      - ansible-github-runner
+
+  workflow_dispatch:
+
+# =====================================================
+# TERRAFORM CI/CD - WORKFLOW CONCURRENCY
+# =====================================================
+
+concurrency:
+  group: cloudops-terraform-state
+  cancel-in-progress: false
+
+jobs:
+
+  # =====================================================
+  # TERRAFORM CI - VALIDATE TERRAFORM CODE
+  # =====================================================
+
+  terraform-ci:
+    name: Terraform CI
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+
+      # Checkout Terraform Repository
+
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+
+      # Setup Terraform
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+
+
+      # Initialize Terraform Without Backend
+
+      - name: Terraform Initialize
+        run: terraform init -backend=false
+
+
+      # Check Terraform Formatting
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+
+      # Validate Terraform Configuration
+
+      - name: Terraform Validate
+        run: terraform validate
+
+
+  # =====================================================
+  # TERRAFORM CD - GENERATE TERRAFORM PLAN
+  # =====================================================
+
+  terraform-plan:
+    name: Terraform Plan
+    needs: terraform-ci
+
+    # Do not provision infrastructure from pull requests.
+
+    if: github.event_name != 'pull_request'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+
+      # Checkout Terraform Repository
+
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+
+      # Setup Terraform
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+
+
+      # Configure AWS Credentials Using OIDC
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::533267195508:role/GitHubActions-Terraform-CloudOps
+          aws-region: eu-north-1
+          role-session-name: GitHubActionsCloudOpsSession
+
+
+      # Initialize Terraform
+
+      - name: Terraform Initialize
+        run: terraform init
+
+
+      # Generate Terraform Plan
+
+      - name: Terraform Plan
+        env:
+          TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
+        run: terraform plan -out=tfplan
+
+
+      # Upload Terraform Plan Artifact
+
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan
+          path: tfplan
+          retention-days: 1
+
+
+  # =====================================================
+  # TERRAFORM CD - APPROVAL AND APPLY
+  # =====================================================
+
+  terraform-apply:
+    name: Terraform Apply
+    needs: terraform-plan
+
+    runs-on: ubuntu-latest
+
+    # Wait for production environment approval.
+
+    environment: production
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+
+      # Checkout Terraform Repository
+
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+
+      # Setup Terraform
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+
+
+      # Configure AWS Credentials Using OIDC
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::533267195508:role/GitHubActions-Terraform-CloudOps
+          aws-region: eu-north-1
+          role-session-name: GitHubActionsCloudOpsSession
+
+
+      # Initialize Terraform
+
+      - name: Terraform Initialize
+        run: terraform init
+
+
+      # Download Saved Terraform Plan
+
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan
+
+
+      # Execute Approved Terraform Plan
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
