@@ -3,8 +3,8 @@ name: Ansible CD
 on:
   workflow_dispatch:
     inputs:
-      terraform_run_id:
-        description: "Terraform CD workflow run ID"
+      ec2_public_ips:
+        description: "Comma-separated EC2 public IP addresses"
         required: true
         type: string
 
@@ -15,7 +15,6 @@ jobs:
 
     permissions:
       contents: read
-      actions: read
 
     steps:
 
@@ -42,31 +41,44 @@ jobs:
 
 
       # =====================================================
-      # ANSIBLE CD - RETRIEVE EC2 PUBLIC IP ADDRESSES
-      # =====================================================
-
-      - name: Download EC2 Public IPs
-        uses: actions/download-artifact@v4
-        with:
-          name: ec2-public-ips
-          path: terraform-outputs
-          run-id: ${{ inputs.terraform_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-
-      # =====================================================
       # ANSIBLE CD - VALIDATE EC2 PUBLIC IP ADDRESSES
       # =====================================================
 
       - name: Validate EC2 Public IPs
+        env:
+          EC2_PUBLIC_IPS: ${{ inputs.ec2_public_ips }}
         run: |
-          if [ ! -s terraform-outputs/ec2_public_ips.json ]; then
-            echo "EC2 public IP artifact is missing or empty."
-            exit 1
-          fi
+          python3 - <<'PY'
+          import ipaddress
+          import os
+          import sys
 
-          jq -e 'length > 0 and all(.[]; type == "string" and length > 0)' \
-            terraform-outputs/ec2_public_ips.json
+          ips = [ip.strip() for ip in os.environ["EC2_PUBLIC_IPS"].split(",")]
+
+          if not ips or any(not ip for ip in ips):
+              sys.exit("Invalid input: provide comma-separated public IPv4 addresses.")
+
+          validated = []
+
+          for value in ips:
+              try:
+                  ip = ipaddress.ip_address(value)
+                  if ip.version != 4 or not ip.is_global:
+                      raise ValueError("A public IPv4 address is required")
+
+                  if str(ip) in validated:
+                      raise ValueError("Duplicate IP address")
+
+                  validated.append(str(ip))
+                  print(f"Validated EC2 public IP: {ip}")
+
+              except ValueError as error:
+                  sys.exit(f"Invalid IP address '{value}': {error}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("ips=" + ",".join(validated) + "\n")
+          PY
+        id: validate
 
 
       # =====================================================
@@ -90,19 +102,27 @@ jobs:
       # =====================================================
 
       - name: Generate Ansible Inventory
+        env:
+          EC2_PUBLIC_IPS: ${{ steps.validate.outputs.ips }}
         working-directory: ansible-src
         run: |
           mkdir -p inventory/production
 
-          echo "[web]" > inventory/production/hosts.ini
+          {
+            echo "# Dynamically generated inventory"
+            echo "[web]"
 
-          INDEX=1
+            INDEX=1
 
-          while IFS= read -r IP; do
-            echo "web${INDEX} ansible_host=${IP}" >> inventory/production/hosts.ini
-            INDEX=$((INDEX + 1))
-          done < <(jq -r '.[]' "$GITHUB_WORKSPACE/terraform-outputs/ec2_public_ips.json")
+            IFS=',' read -ra IPS <<< "$EC2_PUBLIC_IPS"
 
+            for IP in "${IPS[@]}"; do
+              echo "web${INDEX} ansible_host=${IP}"
+              INDEX=$((INDEX + 1))
+            done
+          } > inventory/production/hosts.ini
+
+          echo "Generated Ansible inventory:"
           cat inventory/production/hosts.ini
 
 
@@ -111,12 +131,16 @@ jobs:
       # =====================================================
 
       - name: Add EC2 Hosts to Known Hosts
+        env:
+          EC2_PUBLIC_IPS: ${{ steps.validate.outputs.ips }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
           touch ~/.ssh/known_hosts
 
-          while IFS= read -r IP; do
+          IFS=',' read -ra IPS <<< "$EC2_PUBLIC_IPS"
+
+          for IP in "${IPS[@]}"; do
             for ATTEMPT in $(seq 1 30); do
               if ssh-keyscan -T 5 -H "$IP" >> ~/.ssh/known_hosts 2>/dev/null; then
                 break
@@ -129,7 +153,7 @@ jobs:
 
               sleep 10
             done
-          done < <(jq -r '.[]' "$GITHUB_WORKSPACE/terraform-outputs/ec2_public_ips.json")
+          done
 
           chmod 600 ~/.ssh/known_hosts
 
