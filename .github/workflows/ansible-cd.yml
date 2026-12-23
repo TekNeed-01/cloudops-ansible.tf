@@ -158,19 +158,7 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
 
 
-      # =====================================================
-      # ANSIBLE CD - TEST EC2 CONNECTIVITY
-      # =====================================================
-
-      - name: Test Ansible Connectivity
-        working-directory: ansible-src
-        run: |
-          ansible web -m ping \
-            -i inventory/production/hosts.ini \
-            --private-key "$ANSIBLE_PRIVATE_KEY_FILE"
-
-       
-      # =====================================================
+# =====================================================
       # ANSIBLE CD - DEBUG SSH CONFIGURATION
       # =====================================================
 
@@ -190,6 +178,20 @@ jobs:
           echo "SSH configuration:"
           ssh -G ubuntu@13.60.223.78 | grep -i identityfile      
 
+
+      # =====================================================
+      # ANSIBLE CD - TEST EC2 CONNECTIVITY
+      # =====================================================
+
+      - name: Test Ansible Connectivity
+        working-directory: ansible-src
+        run: |
+          ansible web -m ping \
+            -i inventory/production/hosts.ini \
+            --private-key "$ANSIBLE_PRIVATE_KEY_FILE"
+
+       
+      
 
       # =====================================================
       # ANSIBLE CD - DEPLOY CLOUDOPS APPLICATION
