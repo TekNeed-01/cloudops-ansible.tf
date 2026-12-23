@@ -3,6 +3,7 @@ name: Ansible CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   ansible-validation:
@@ -15,11 +16,15 @@ jobs:
     steps:
 
       # =====================================================
-      # ANSIBLE CI - CHECKOUT REPOSITORY
+      # ANSIBLE CI - CHECKOUT ANSIBLE REPOSITORY
       # =====================================================
 
       - name: Checkout Ansible Repository
         uses: actions/checkout@v6
+        with:
+          repository: TekNeed-01/cloudops-ansible.yaml
+          ref: ansible-github-runner
+          path: ansible-src
 
 
       # =====================================================
@@ -57,6 +62,7 @@ jobs:
       # =====================================================
 
       - name: Check Ansible Playbook Syntax
+        working-directory: ansible-src
         run: |
           ansible-playbook \
             --syntax-check \
@@ -69,5 +75,6 @@ jobs:
       # =====================================================
 
       - name: Run Ansible Lint
+        working-directory: ansible-src
         run: |
           ansible-lint playbooks/site.yml
