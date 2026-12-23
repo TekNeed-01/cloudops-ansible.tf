@@ -1,0 +1,73 @@
+name: Ansible CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ansible-validation:
+    name: Validate Ansible Code
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+
+      # =====================================================
+      # ANSIBLE CI - CHECKOUT REPOSITORY
+      # =====================================================
+
+      - name: Checkout Ansible Repository
+        uses: actions/checkout@v6
+
+
+      # =====================================================
+      # ANSIBLE CI - SETUP PYTHON
+      # =====================================================
+
+      - name: Set Up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+
+      # =====================================================
+      # ANSIBLE CI - INSTALL ANSIBLE AND ANSIBLE LINT
+      # =====================================================
+
+      - name: Install Ansible and Ansible Lint
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ansible ansible-lint
+
+
+      # =====================================================
+      # ANSIBLE CI - CHECK ANSIBLE VERSION
+      # =====================================================
+
+      - name: Check Ansible Version
+        run: |
+          ansible --version
+          ansible-lint --version
+
+
+      # =====================================================
+      # ANSIBLE CI - VALIDATE PLAYBOOK SYNTAX
+      # =====================================================
+
+      - name: Check Ansible Playbook Syntax
+        run: |
+          ansible-playbook \
+            --syntax-check \
+            -i inventory/production/hosts.ini \
+            playbooks/site.yml
+
+
+      # =====================================================
+      # ANSIBLE CI - RUN ANSIBLE LINT
+      # =====================================================
+
+      - name: Run Ansible Lint
+        run: |
+          ansible-lint playbooks/site.yml
