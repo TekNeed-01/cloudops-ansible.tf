@@ -81,3 +81,20 @@ jobs:
 
       - name: Terraform Apply
         run: terraform apply -auto-approve tfplan
+
+
+      # =====================================================
+      # TERRAFORM CD - EXPORT EC2 PUBLIC IP ADDRESSES
+      # These IPs will be consumed by the Ansible CD workflow.
+      # =====================================================
+
+      - name: Export EC2 Public IPs
+        run: |
+          terraform output -json ec2_public_ips > ec2_public_ips.json
+
+      - name: Upload EC2 Public IPs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ec2-public-ips
+          path: ec2_public_ips.json
+          retention-days: 1

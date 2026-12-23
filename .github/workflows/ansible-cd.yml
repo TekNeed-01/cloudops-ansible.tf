@@ -1,0 +1,167 @@
+name: Ansible CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      terraform_run_id:
+        description: "Terraform CD workflow run ID"
+        required: true
+        type: string
+
+jobs:
+  ansible-deploy:
+    name: Configure EC2 and Deploy Application
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+
+      # =====================================================
+      # ANSIBLE CD - CHECKOUT ANSIBLE REPOSITORY
+      # =====================================================
+
+      - name: Checkout Ansible Repository
+        uses: actions/checkout@v6
+        with:
+          repository: TekNeed-01/cloudops-ansible.yaml
+          path: ansible-src
+
+
+      # =====================================================
+      # ANSIBLE CD - INSTALL ANSIBLE
+      # =====================================================
+
+      - name: Install Ansible
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ansible
+
+
+      # =====================================================
+      # ANSIBLE CD - RETRIEVE EC2 PUBLIC IP ADDRESSES
+      # =====================================================
+
+      - name: Download EC2 Public IPs
+        uses: actions/download-artifact@v4
+        with:
+          name: ec2-public-ips
+          path: terraform-outputs
+          run-id: ${{ inputs.terraform_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+
+      # =====================================================
+      # ANSIBLE CD - VALIDATE EC2 PUBLIC IP ADDRESSES
+      # =====================================================
+
+      - name: Validate EC2 Public IPs
+        run: |
+          if [ ! -s terraform-outputs/ec2_public_ips.json ]; then
+            echo "EC2 public IP artifact is missing or empty."
+            exit 1
+          fi
+
+          jq -e 'length > 0 and all(.[]; type == "string" and length > 0)' \
+            terraform-outputs/ec2_public_ips.json
+
+
+      # =====================================================
+      # ANSIBLE CD - CONFIGURE SSH PRIVATE KEY
+      # =====================================================
+
+      - name: Configure SSH Private Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          KEY_FILE="$RUNNER_TEMP/cloudops_github_actions"
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          echo "ANSIBLE_PRIVATE_KEY_FILE=$KEY_FILE" >> "$GITHUB_ENV"
+
+
+      # =====================================================
+      # ANSIBLE CD - GENERATE DYNAMIC INVENTORY
+      # =====================================================
+
+      - name: Generate Ansible Inventory
+        working-directory: ansible-src
+        run: |
+          mkdir -p inventory/production
+
+          echo "[web]" > inventory/production/hosts.ini
+
+          INDEX=1
+
+          while IFS= read -r IP; do
+            echo "web${INDEX} ansible_host=${IP}" >> inventory/production/hosts.ini
+            INDEX=$((INDEX + 1))
+          done < <(jq -r '.[]' "$GITHUB_WORKSPACE/terraform-outputs/ec2_public_ips.json")
+
+          cat inventory/production/hosts.ini
+
+
+      # =====================================================
+      # ANSIBLE CD - PREPARE SSH HOST KEY CHECKING
+      # =====================================================
+
+      - name: Add EC2 Hosts to Known Hosts
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          touch ~/.ssh/known_hosts
+
+          while IFS= read -r IP; do
+            for ATTEMPT in $(seq 1 30); do
+              if ssh-keyscan -T 5 -H "$IP" >> ~/.ssh/known_hosts 2>/dev/null; then
+                break
+              fi
+
+              if [ "$ATTEMPT" -eq 30 ]; then
+                echo "Unable to retrieve SSH host key for $IP"
+                exit 1
+              fi
+
+              sleep 10
+            done
+          done < <(jq -r '.[]' "$GITHUB_WORKSPACE/terraform-outputs/ec2_public_ips.json")
+
+          chmod 600 ~/.ssh/known_hosts
+
+
+      # =====================================================
+      # ANSIBLE CD - TEST EC2 CONNECTIVITY
+      # =====================================================
+
+      - name: Test Ansible Connectivity
+        working-directory: ansible-src
+        run: |
+          ansible web -m ping \
+            -i inventory/production/hosts.ini \
+            --private-key "$ANSIBLE_PRIVATE_KEY_FILE"
+
+
+      # =====================================================
+      # ANSIBLE CD - DEPLOY CLOUDOPS APPLICATION
+      # =====================================================
+
+      - name: Run Ansible Playbook
+        working-directory: ansible-src
+        run: |
+          ansible-playbook playbooks/site.yml \
+            -i inventory/production/hosts.ini \
+            --private-key "$ANSIBLE_PRIVATE_KEY_FILE"
+
+
+      # =====================================================
+      # ANSIBLE CD - CLEAN UP SSH PRIVATE KEY
+      # =====================================================
+
+      - name: Remove SSH Private Key
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/cloudops_github_actions"
