@@ -176,7 +176,16 @@ jobs:
           env | grep -E 'ANSIBLE|SSH' | sed -E 's/(PRIVATE_KEY|PASSWORD)=.*/\1=[REDACTED]/' || true
 
           echo "SSH configuration:"
-          ssh -G ubuntu@13.60.223.78 | grep -i identityfile      
+          ssh -G ubuntu@13.60.223.78 | grep -i identityfile
+          
+          echo "===== ANSIBLE INVENTORY VARIABLES ====="
+          ansible-inventory -i inventory/production/hosts.ini --host web1
+
+          echo "===== VERBOSE SSH CONNECTION ====="
+          ansible web1 -m ping \
+            -i inventory/production/hosts.ini \
+            --private-key "$ANSIBLE_PRIVATE_KEY_FILE" \
+            -vvvv
 
 
       # =====================================================
