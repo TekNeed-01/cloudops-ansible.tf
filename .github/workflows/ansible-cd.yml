@@ -13,6 +13,12 @@ jobs:
     name: Configure EC2 and Deploy Application
     runs-on: ubuntu-latest
 
+    # =====================================================
+    # ANSIBLE CD - PRODUCTION APPROVAL
+    # =====================================================
+
+    environment: production
+
     permissions:
       contents: read
 
@@ -45,6 +51,7 @@ jobs:
       # =====================================================
 
       - name: Validate EC2 Public IPs
+        id: validate
         env:
           EC2_PUBLIC_IPS: ${{ inputs.ec2_public_ips }}
         run: |
@@ -63,6 +70,7 @@ jobs:
           for value in ips:
               try:
                   ip = ipaddress.ip_address(value)
+
                   if ip.version != 4 or not ip.is_global:
                       raise ValueError("A public IPv4 address is required")
 
@@ -78,7 +86,6 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write("ips=" + ",".join(validated) + "\n")
           PY
-        id: validate
 
 
       # =====================================================
@@ -158,36 +165,6 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
 
 
-# =====================================================
-      # ANSIBLE CD - DEBUG SSH CONFIGURATION
-      # =====================================================
-
-      - name: Debug Ansible SSH Configuration
-        working-directory: ansible-src
-        run: |
-          echo "Checking Ansible SSH configuration..."
-
-          ansible --version
-
-          echo "Effective private key setting:"
-          ansible-config dump --only-changed | grep -i private_key || true
-
-          echo "SSH-related environment variables:"
-          env | grep -E 'ANSIBLE|SSH' | sed -E 's/(PRIVATE_KEY|PASSWORD)=.*/\1=[REDACTED]/' || true
-
-          echo "SSH configuration:"
-          ssh -G ubuntu@13.60.223.78 | grep -i identityfile
-          
-          echo "===== ANSIBLE INVENTORY VARIABLES ====="
-          ansible-inventory -i inventory/production/hosts.ini --host web1
-
-          echo "===== VERBOSE SSH CONNECTION ====="
-          ansible web1 -m ping \
-            -i inventory/production/hosts.ini \
-            --private-key "$ANSIBLE_PRIVATE_KEY_FILE" \
-            -vvvv
-
-
       # =====================================================
       # ANSIBLE CD - TEST EC2 CONNECTIVITY
       # =====================================================
@@ -199,8 +176,6 @@ jobs:
             -i inventory/production/hosts.ini \
             --private-key "$ANSIBLE_PRIVATE_KEY_FILE"
 
-       
-      
 
       # =====================================================
       # ANSIBLE CD - DEPLOY CLOUDOPS APPLICATION
