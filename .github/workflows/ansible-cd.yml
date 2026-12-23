@@ -169,6 +169,27 @@ jobs:
             -i inventory/production/hosts.ini \
             --private-key "$ANSIBLE_PRIVATE_KEY_FILE"
 
+       
+      # =====================================================
+      # ANSIBLE CD - DEBUG SSH CONFIGURATION
+      # =====================================================
+
+      - name: Debug Ansible SSH Configuration
+        working-directory: ansible-src
+        run: |
+          echo "Checking Ansible SSH configuration..."
+
+          ansible --version
+
+          echo "Effective private key setting:"
+          ansible-config dump --only-changed | grep -i private_key || true
+
+          echo "SSH-related environment variables:"
+          env | grep -E 'ANSIBLE|SSH' | sed -E 's/(PRIVATE_KEY|PASSWORD)=.*/\1=[REDACTED]/' || true
+
+          echo "SSH configuration:"
+          ssh -G ubuntu@13.60.223.78 | grep -i identityfile      
+
 
       # =====================================================
       # ANSIBLE CD - DEPLOY CLOUDOPS APPLICATION
