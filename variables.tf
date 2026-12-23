@@ -94,6 +94,12 @@ variable "web_root_volume_size_gb" {
   type        = number
 }
 
+# SSH public key for GitHub Actions Ansible deployment
+variable "ssh_public_key" {
+  description = "SSH public key used by GitHub Actions to access EC2 web servers"
+  type        = string
+}
+
 ################# ALB configuration ################
 
 # ALB listener port

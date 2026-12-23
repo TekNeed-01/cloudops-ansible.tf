@@ -33,7 +33,7 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_web" {
   to_port                      = 80
 }
 
-# Create a security group for the private EC2 web servers
+# Create a security group for the public EC2 web servers
 resource "aws_security_group" "web" {
   name        = "${var.project_name}-web-sg"
   description = "Security group for the CloudOps private web servers"
@@ -64,36 +64,13 @@ resource "aws_vpc_security_group_egress_rule" "web_outbound" {
   ip_protocol = "-1"
 }
 
-
-# Create a security group for the Ansible control node
-resource "aws_security_group" "ansible" {
-  name        = "${var.project_name}-ansible-sg" #variables already exist
-  description = "Security group for the Ansible control node"
-  vpc_id      = var.vpc_id #variables already exist
-
-  tags = {
-    Name = "${var.project_name}-ansible-sg" #variables already exist
-  }
-}
-
-
-# Allow SSH from the Ansible control node to the web servers
+# Temporarily allow SSH from any IPv4 address
 resource "aws_vpc_security_group_ingress_rule" "web_ssh" {
   security_group_id = aws_security_group.web.id
-  description       = "Allow SSH from the Ansible control node"
-
-  referenced_security_group_id = aws_security_group.ansible.id
-  ip_protocol                  = "tcp"
-  from_port                    = 22
-  to_port                      = 22
-}
-
-
-# Allow outbound traffic from the Ansible control node
-resource "aws_vpc_security_group_egress_rule" "ansible_outbound" {
-  security_group_id = aws_security_group.ansible.id
-  description       = "Allow outbound traffic from the Ansible control node"
+  description       = "Temporary SSH access for GitHub-hosted runners"
 
   cidr_ipv4   = "0.0.0.0/0"
-  ip_protocol = "-1"
+  ip_protocol = "tcp"
+  from_port   = 22
+  to_port     = 22
 }

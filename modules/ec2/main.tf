@@ -3,15 +3,15 @@ data "aws_ssm_parameter" "ubuntu_ami" {
   name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 }
 
-# Create EC2 web server instances in the private subnets
+# Create EC2 web server instances in the public subnets
 resource "aws_instance" "web" {
-  count = length(var.private_subnet_ids)
+  count = length(var.public_subnet_ids)
 
   ami           = data.aws_ssm_parameter.ubuntu_ami.value
   instance_type = var.instance_type
 
-  subnet_id                   = var.private_subnet_ids[count.index]
-  associate_public_ip_address = false
+  subnet_id                   = var.public_subnet_ids[count.index]
+  associate_public_ip_address = true
 
   # Attach the web server security group
   vpc_security_group_ids = [
@@ -22,7 +22,9 @@ resource "aws_instance" "web" {
   iam_instance_profile = var.instance_profile_name
 
   #Configure EC2 web User Data to install and start the SSH server
-  user_data = file("${path.module}/web_user_data.sh.tftpl")
+  user_data = templatefile("${path.module}/web_user_data.sh.tftpl", {
+    ssh_public_key = var.ssh_public_key
+  })
 
   # Replace the instance if its User Data configuration changes
   user_data_replace_on_change = true
@@ -42,42 +44,6 @@ resource "aws_instance" "web" {
 
   tags = {
     Name    = "${var.project_name}-web-${count.index + 1}"
-    Project = var.project_name
-  }
-}
-
-
-# Create the Ansible control node
-resource "aws_instance" "ansible" {
-  ami           = data.aws_ssm_parameter.ubuntu_ami.value
-  instance_type = var.instance_type
-
-  subnet_id                   = var.private_subnet_ids[0]
-  associate_public_ip_address = false
-
-  vpc_security_group_ids = [
-    var.ansible_security_group_id #new input variable to ec2 module & must be declared in variables.tf
-  ]
-
-  iam_instance_profile = var.instance_profile_name
-
-  user_data = file("${path.module}/ansible_user_data.sh.tftpl")
-
-  user_data_replace_on_change = true
-
-  metadata_options {
-    http_endpoint = "enabled"
-    http_tokens   = "required"
-  }
-
-  root_block_device {
-    volume_size = var.root_volume_size
-    volume_type = "gp3"
-    encrypted   = true
-  }
-
-  tags = {
-    Name    = "${var.project_name}-ansible"
     Project = var.project_name
   }
 }

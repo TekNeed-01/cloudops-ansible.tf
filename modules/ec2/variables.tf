@@ -6,9 +6,9 @@ variable "project_name" {
   type        = string
 }
 
-# Private subnet IDs
-variable "private_subnet_ids" {
-  description = "IDs of the private subnets where EC2 instances will be deployed"
+# Public subnet IDs
+variable "public_subnet_ids" {
+  description = "IDs of the public subnets where EC2 instances will be deployed"
   type        = list(string)
 }
 
@@ -36,8 +36,8 @@ variable "root_volume_size" {
   type        = number
 }
 
-# Ansible control node security group
-variable "ansible_security_group_id" {
-  description = "Security group ID for the Ansible control node"
+# SSH public key for GitHub Actions Ansible deployment
+variable "ssh_public_key" {
+  description = "SSH public key used by GitHub Actions to access EC2 web servers"
   type        = string
 }

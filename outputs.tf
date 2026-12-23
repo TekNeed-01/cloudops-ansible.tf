@@ -103,18 +103,11 @@ output "ec2_availability_zones" {
   value       = module.ec2.availability_zones
 }
 
-# Output ansible control node instance ID
-output "ansible_instance_id" {
-  description = "Ansible control node instance ID"
-  value       = module.ec2.ansible_instance_id
+# Output EC2 public IP addresses
+output "ec2_public_ips" {
+  description = "Public IP addresses of the CloudOps web servers"
+  value       = module.ec2.public_ips
 }
-
-# Output ansible control node ptivate IP
-output "ansible_private_ip" {
-  description = "Ansible control node private IP"
-  value       = module.ec2.ansible_private_ip
-}
-
 
 ################# Security Groups outputs ################
 

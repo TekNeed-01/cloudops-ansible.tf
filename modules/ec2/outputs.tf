@@ -23,14 +23,8 @@ output "availability_zones" {
   value       = aws_instance.web[*].availability_zone
 }
 
-# Output Ansible control node instance ID
-output "ansible_instance_id" {
-  description = "ID of the Ansible control node"
-  value       = aws_instance.ansible.id
-}
-
-# Output Ansible control node private IP
-output "ansible_private_ip" {
-  description = "Private IP address of the Ansible control node"
-  value       = aws_instance.ansible.private_ip
+# Output EC2 public IP addresses
+output "public_ips" {
+  description = "Public IP addresses of the CloudOps web servers"
+  value       = aws_instance.web[*].public_ip
 }

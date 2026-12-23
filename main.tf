@@ -55,13 +55,13 @@ module "security_groups" {
 module "ec2" {
   source = "./modules/ec2"
 
-  project_name              = var.project_name
-  private_subnet_ids        = module.vpc.private_subnet_ids
-  web_security_group_id     = module.security_groups.web_security_group_id
-  instance_profile_name     = module.iam.instance_profile_name
-  instance_type             = var.web_instance_type
-  root_volume_size          = var.web_root_volume_size_gb
-  ansible_security_group_id = module.security_groups.ansible_security_group_id
+  project_name          = var.project_name
+  public_subnet_ids     = module.vpc.public_subnet_ids
+  web_security_group_id = module.security_groups.web_security_group_id
+  instance_profile_name = module.iam.instance_profile_name
+  instance_type         = var.web_instance_type
+  root_volume_size      = var.web_root_volume_size_gb
+  ssh_public_key        = var.ssh_public_key
 }
 
 

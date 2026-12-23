@@ -21,9 +21,3 @@ output "web_security_group_name" {
   description = "Name of the CloudOps web server security group"
   value       = aws_security_group.web.name
 }
-
-# Output the seecurity group ID for the Ansible control node
-output "ansible_security_group_id" {
-  description = "Security group ID for the Ansible control node"
-  value       = aws_security_group.ansible.id
-}
