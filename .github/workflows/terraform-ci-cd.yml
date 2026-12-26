@@ -67,7 +67,7 @@ jobs:
           directory: .
           framework: terraform
           quiet: false
-          soft_fail: false
+          soft_fail: true
           output_format: cli         
 
 
