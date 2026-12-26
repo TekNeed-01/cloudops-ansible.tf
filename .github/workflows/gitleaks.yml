@@ -1,0 +1,35 @@
+name: Gitleaks Secret Scanning
+
+on:
+  push:
+    branches:
+      - ansible-github-runner
+
+  pull_request:
+    branches:
+      - ansible-github-runner
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: Scan Repository for Secrets
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_SUMMARY: true
+          # Required for repositories owned by a GitHub organization:
+          # GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
