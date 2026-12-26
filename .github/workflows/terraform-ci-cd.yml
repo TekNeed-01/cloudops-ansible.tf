@@ -78,7 +78,7 @@ jobs:
 
   terraform-ci:
     name: Terraform CI
-    needs: gitleaks
+    needs: [gitleaks, checkov]
     runs-on: ubuntu-latest
 
     permissions:
