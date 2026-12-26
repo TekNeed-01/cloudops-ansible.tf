@@ -128,7 +128,7 @@ jobs:
   # =====================================================
 
   terraform-apply:
-    name: Terraform Apply
+    name: Terraform Apply/CD
     needs: terraform-plan
 
     runs-on: ubuntu-latest
