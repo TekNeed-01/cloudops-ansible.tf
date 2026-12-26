@@ -1,0 +1,39 @@
+name: Checkov Standalone Security Scan
+
+on:
+  push:
+    branches:
+      - security-intg
+
+  pull_request:
+    branches:
+      - security-intg
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    name: Checkov Terraform Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      # =====================================================
+      # CHECKOUT SOURCE CODE
+      # =====================================================
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      # =====================================================
+      # DEVSECOPS - CHECKOV TERRAFORM SECURITY SCANNING
+      # =====================================================
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: terraform
+          quiet: false
+          soft_fail: false
+          output_format: cli
