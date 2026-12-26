@@ -3,10 +3,10 @@ name: Terraform CI
 on:
   push:
     branches:
-      - cicd-intg
+      - ansible-github-runner
   pull_request:
     branches:
-      - cicd-intg
+      - ansible-github-runner
   workflow_dispatch:
 
 jobs:
