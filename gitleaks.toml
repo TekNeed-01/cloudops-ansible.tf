@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "cloudops-dummy-secret"
+description = "Detects our dummy DevSecOps test secret"
+regex = '''GITLEAKS_TEST_SECRET_[A-Za-z0-9]{10,}'''
+keywords = ["GITLEAKS_TEST_SECRET"]
