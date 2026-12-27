@@ -12,5 +12,9 @@ updates:
     schedule:
       interval: "weekly"
 
+# Wait seven days before proposing newly published versions.
+    cooldown:
+      default-days: 90
+
     # Limit the number of open update pull requests.
     open-pull-requests-limit: 0
