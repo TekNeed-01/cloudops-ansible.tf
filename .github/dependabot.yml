@@ -1,0 +1,16 @@
+# Dependabot configuration
+# Automatically check GitHub Actions dependencies for updates.
+
+version: 2
+
+updates:
+  # Monitor GitHub Actions used in this repository.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    
+    # Check for available updates every week.
+    schedule:
+      interval: "weekly"
+
+    # Limit the number of open update pull requests.
+    open-pull-requests-limit: 5
