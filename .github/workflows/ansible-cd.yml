@@ -29,7 +29,7 @@ jobs:
       # =====================================================
 
       - name: Checkout Ansible Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: TekNeed-01/cloudops-ansible.yaml
           ref: ansible-github-runner

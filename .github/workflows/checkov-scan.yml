@@ -24,7 +24,7 @@ jobs:
       # CHECKOUT SOURCE CODE
       # =====================================================
       - name: Checkout Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # =====================================================
       # DEVSECOPS - CHECKOV TERRAFORM SECURITY SCANNING
