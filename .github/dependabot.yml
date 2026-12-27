@@ -13,4 +13,4 @@ updates:
       interval: "weekly"
 
     # Limit the number of open update pull requests.
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
