@@ -106,7 +106,7 @@ jobs:
 
   terraform-ci:
     name: Terraform CI
-    needs: [gitleaks, checkov]
+    needs: [gitleaks, semgrep, checkov]
     runs-on: ubuntu-latest
 
     permissions:
